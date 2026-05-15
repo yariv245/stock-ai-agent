@@ -1,0 +1,11 @@
+fastapi
+uvicorn
+pydantic-settings
+asyncpg
+redis
+yfinance
+pandas
+pandas-ta
+httpx
+langchain
+langchain-core
