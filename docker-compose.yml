@@ -1,0 +1,46 @@
+version: '3.8'
+
+services:
+  api:
+    build: .
+    container_name: stock-ai-agent
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    # If you want to spin up a local DB and Redis instead of your Proxmox ones, 
+    # you can uncomment the depends_on and the services below.
+    # depends_on:
+    #   - db
+    #   - redis
+
+  # ==========================================
+  # OPTIONAL: Local Database & Cache for Dev
+  # ==========================================
+  
+  # db:
+  #   image: postgres:15-alpine
+  #   container_name: stock-ai-db
+  #   restart: unless-stopped
+  #   environment:
+  #     POSTGRES_USER: stockai
+  #     POSTGRES_PASSWORD: password
+  #     POSTGRES_DB: stockai
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - postgres_data:/var/lib/postgresql/data
+
+  # redis:
+  #   image: redis:alpine
+  #   container_name: stock-ai-redis
+  #   restart: unless-stopped
+  #   ports:
+  #     - "6379:6379"
+  #   volumes:
+  #     - redis_data:/data
+
+# volumes:
+#   postgres_data:
+#   redis_data:
