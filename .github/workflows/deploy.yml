@@ -21,6 +21,8 @@ jobs:
           echo "OLLAMA_MODEL_FAST=${{ secrets.OLLAMA_MODEL_FAST }}" >> .env
           echo "POSTGRES_URL=${{ secrets.POSTGRES_URL }}" >> .env
           echo "REDIS_URL=${{ secrets.REDIS_URL }}" >> .env
+          echo "TELEGRAM_BOT_TOKEN=${{ secrets.TELEGRAM_BOT_TOKEN }}" >> .env
+          echo "TELEGRAM_ALLOWED_USERS=${{ secrets.TELEGRAM_ALLOWED_USERS }}" >> .env
 
       - name: Deploy with Docker Compose
         run: |
