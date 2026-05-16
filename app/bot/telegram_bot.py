@@ -51,7 +51,7 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     
     try:
         async with httpx.AsyncClient(timeout=120.0) as client:
-            resp = await client.post("http://192.168.0.113:8001/run", json={"symbol": symbol})
+            resp = await client.post(f"{settings.CREWAI_URL}/run", json={"symbol": symbol})
             
             if resp.status_code == 200:
                 data = resp.json()
@@ -80,7 +80,7 @@ async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(
-                "http://localhost:8000/analyze",
+                f"{settings.FASTAPI_URL}/analyze",
                 json={"symbol": symbol, "use_fast_model": True}
             )
             
@@ -164,7 +164,7 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 symbol = item["symbol"]
                 try:
                     logger.info(f"Triggering analysis for {symbol} during /runall")
-                    resp = await client.post("http://192.168.0.113:8001/run", json={"symbol": symbol})
+                    resp = await client.post(f"{settings.CREWAI_URL}/run", json={"symbol": symbol})
                     if resp.status_code == 200:
                         data = resp.json()
                         report = data.get("report") or data.get("result") or str(data)
@@ -210,7 +210,7 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Check FastAPI health endpoint
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get("http://localhost:8000/health")
+            resp = await client.get(f"{settings.FASTAPI_URL}/health")
             if resp.status_code == 200:
                 data = resp.json()
                 services = data.get("services", {})
@@ -230,7 +230,7 @@ async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Check CrewAI health
     try:
         async with httpx.AsyncClient(timeout=5.0) as client:
-            resp = await client.get("http://192.168.0.113:8001/")
+            resp = await client.get(f"{settings.CREWAI_URL}/")
             if resp.status_code in (200, 404, 405): 
                 status_msg += "✅ CrewAI\n"
             else:

@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_ALLOWED_USERS: str = ""
+    CREWAI_URL: str = "http://192.168.0.113:8001"
+    FASTAPI_URL: str = "http://localhost:8000"
     
     @property
     def allowed_telegram_users(self) -> list[int]:
