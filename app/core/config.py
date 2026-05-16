@@ -7,6 +7,15 @@ class Settings(BaseSettings):
     POSTGRES_URL: str
     REDIS_URL: str
     
+    TELEGRAM_BOT_TOKEN: str = ""
+    TELEGRAM_ALLOWED_USERS: str = ""
+    
+    @property
+    def allowed_telegram_users(self) -> list[int]:
+        if not self.TELEGRAM_ALLOWED_USERS:
+            return []
+        return [int(x.strip()) for x in self.TELEGRAM_ALLOWED_USERS.split(",") if x.strip()]
+    
     model_config = SettingsConfigDict(env_file=".env")
 
 settings = Settings()

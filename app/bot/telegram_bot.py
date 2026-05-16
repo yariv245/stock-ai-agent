@@ -1,0 +1,234 @@
+import logging
+import asyncio
+import httpx
+from telegram import Update
+from telegram.constants import ParseMode
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
+
+from app.core.config import settings
+from app.services.db import get_watchlist, add_to_watchlist, remove_from_watchlist
+
+logger = logging.getLogger(__name__)
+
+application = None
+
+# Helper decorators/functions
+def check_allowed_user(func):
+    async def wrapper(update: Update, context: ContextTypes.DEFAULT_TYPE):
+        if not update.effective_user:
+            return
+        if update.effective_user.id not in settings.allowed_telegram_users:
+            logger.warning(f"Unauthorized access attempt by user {update.effective_user.id}")
+            return
+        return await func(update, context)
+    return wrapper
+
+def format_signal(signal: str) -> str:
+    s = signal.upper() if signal else ""
+    if "BUY" in s: return "🟢"
+    elif "SELL" in s: return "🔴"
+    else: return "🟡"
+
+async def send_long_message(update: Update, text: str):
+    """Splits message if over Telegram's 4096 character limit."""
+    chunk_size = 4000
+    for i in range(0, len(text), chunk_size):
+        await update.message.reply_text(
+            text[i:i + chunk_size],
+            parse_mode=ParseMode.HTML
+        )
+
+# Command Handlers
+@check_allowed_user
+async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Please provide a symbol: /analyze <symbol>")
+        return
+        
+    symbol = context.args[0].upper()
+    status_msg = await update.message.reply_text(f"⏳ Analyzing {symbol}, this may take 30-60 seconds...")
+    
+    try:
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            resp = await client.post("http://192.168.0.113:8001/run", json={"symbol": symbol})
+            
+            if resp.status_code == 200:
+                data = resp.json()
+                # Assume the response contains 'report' or 'result'
+                report = data.get("report") or data.get("result") or str(data)
+                
+                await status_msg.delete()
+                await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
+            else:
+                await status_msg.edit_text(f"❌ Failed to get analysis for {symbol}. Status: {resp.status_code}")
+    except Exception as e:
+        await status_msg.edit_text(f"❌ Error analyzing {symbol}: {str(e)}")
+
+@check_allowed_user
+async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Please provide a symbol: /quick <symbol>")
+        return
+        
+    symbol = context.args[0].upper()
+    
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            resp = await client.post(
+                "http://localhost:8000/analyze",
+                json={"symbol": symbol, "use_fast_model": True}
+            )
+            
+            if resp.status_code == 200:
+                data = resp.json()
+                signal = data.get("signal", "HOLD")
+                confidence = data.get("confidence", 0)
+                emoji = format_signal(signal)
+                
+                msg = f"{emoji} <b>{symbol}</b>: {signal} ({confidence}% confidence)"
+                await update.message.reply_text(msg, parse_mode=ParseMode.HTML)
+            else:
+                await update.message.reply_text(f"❌ Quick analysis failed. Status: {resp.status_code}")
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error: {str(e)}")
+
+@check_allowed_user
+async def watchlist_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        watchlist = await get_watchlist()
+        if not watchlist:
+            await update.message.reply_text("Watchlist is empty.")
+            return
+            
+        msg = "<b>Your Watchlist:</b>\n"
+        for item in watchlist:
+            msg += f"• {item['symbol']}\n"
+            
+        await update.message.reply_text(msg, parse_mode=ParseMode.HTML)
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error fetching watchlist: {str(e)}")
+
+@check_allowed_user
+async def add_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Please provide a symbol: /add <symbol>")
+        return
+        
+    symbol = context.args[0].upper()
+    try:
+        await add_to_watchlist(symbol)
+        await update.message.reply_text(f"✅ Added {symbol} to watchlist.")
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error adding {symbol}: {str(e)}")
+
+@check_allowed_user
+async def remove_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        await update.message.reply_text("Please provide a symbol: /remove <symbol>")
+        return
+        
+    symbol = context.args[0].upper()
+    try:
+        await remove_from_watchlist(symbol)
+        await update.message.reply_text(f"🗑️ Removed {symbol} from watchlist.")
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error removing {symbol}: {str(e)}")
+
+@check_allowed_user
+async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    try:
+        watchlist = await get_watchlist()
+        if not watchlist:
+            await update.message.reply_text("Watchlist is empty. Nothing to run.")
+            return
+            
+        await update.message.reply_text(f"🚀 Starting analysis for {len(watchlist)} symbols...")
+        
+        async with httpx.AsyncClient(timeout=120.0) as client:
+            for item in watchlist:
+                symbol = item["symbol"]
+                try:
+                    resp = await client.post("http://192.168.0.113:8001/run", json={"symbol": symbol})
+                    if resp.status_code == 200:
+                        data = resp.json()
+                        report = data.get("report") or data.get("result") or str(data)
+                        await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
+                    else:
+                        await update.message.reply_text(f"❌ Failed to get analysis for {symbol}.")
+                except Exception as e:
+                    await update.message.reply_text(f"❌ Error analyzing {symbol}: {str(e)}")
+                    
+        await update.message.reply_text("✅ Completed runall.")
+    except Exception as e:
+        await update.message.reply_text(f"❌ Error in runall: {str(e)}")
+
+@check_allowed_user
+async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    status_msg = "<b>System Status:</b>\n"
+    
+    # Check FastAPI health endpoint
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get("http://localhost:8000/health")
+            if resp.status_code == 200:
+                data = resp.json()
+                services = data.get("services", {})
+                
+                pg_status = "✅" if services.get("postgres") == "up" else "❌"
+                redis_status = "✅" if services.get("redis") == "up" else "❌"
+                ollama_status = "✅" if services.get("ollama") == "up" else "❌"
+                
+                status_msg += f"{pg_status} PostgreSQL\n"
+                status_msg += f"{redis_status} Redis\n"
+                status_msg += f"{ollama_status} Ollama\n"
+            else:
+                status_msg += "❌ FastAPI Health Check Failed\n"
+    except Exception:
+        status_msg += "❌ FastAPI /health unreachable\n"
+        
+    # Check CrewAI health
+    try:
+        async with httpx.AsyncClient(timeout=5.0) as client:
+            resp = await client.get("http://192.168.0.113:8001/")
+            if resp.status_code in (200, 404, 405): 
+                status_msg += "✅ CrewAI\n"
+            else:
+                status_msg += "❌ CrewAI (Bad Status)\n"
+    except Exception:
+        status_msg += "❌ CrewAI Unreachable\n"
+        
+    await update.message.reply_text(status_msg, parse_mode=ParseMode.HTML)
+
+
+async def start_bot():
+    """Initializes and starts the bot in a non-blocking way."""
+    global application
+    
+    if not settings.TELEGRAM_BOT_TOKEN:
+        logger.warning("TELEGRAM_BOT_TOKEN is missing. Bot will not start.")
+        return
+        
+    application = ApplicationBuilder().token(settings.TELEGRAM_BOT_TOKEN).build()
+    
+    application.add_handler(CommandHandler("analyze", analyze_command))
+    application.add_handler(CommandHandler("quick", quick_command))
+    application.add_handler(CommandHandler("watchlist", watchlist_command))
+    application.add_handler(CommandHandler("add", add_command))
+    application.add_handler(CommandHandler("remove", remove_command))
+    application.add_handler(CommandHandler("runall", runall_command))
+    application.add_handler(CommandHandler("status", status_command))
+    
+    await application.initialize()
+    await application.start()
+    await application.updater.start_polling()
+    logger.info("Telegram bot started successfully.")
+
+async def stop_bot():
+    """Stops the bot safely."""
+    global application
+    if application:
+        logger.info("Stopping Telegram bot...")
+        await application.updater.stop()
+        await application.stop()
+        await application.shutdown()
+        logger.info("Telegram bot stopped.")

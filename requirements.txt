@@ -9,3 +9,4 @@ pandas-ta
 httpx
 langchain
 langchain-core
+python-telegram-bot>=21.0

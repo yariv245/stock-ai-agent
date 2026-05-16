@@ -4,8 +4,16 @@ from app.routers import analysis, watchlist
 from app.services.db import get_db_pool, get_redis
 from app.core.config import settings
 import httpx
+from contextlib import asynccontextmanager
+from app.bot.telegram_bot import start_bot, stop_bot
 
-app = FastAPI(title="Stock AI Agent Backend")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await start_bot()
+    yield
+    await stop_bot()
+
+app = FastAPI(title="Stock AI Agent Backend", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
