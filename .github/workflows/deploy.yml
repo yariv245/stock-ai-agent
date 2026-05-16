@@ -13,9 +13,18 @@ jobs:
       - name: Checkout Code
         uses: actions/checkout@v4
 
+      - name: Create .env file
+        run: |
+          # Recreates the .env file using secrets stored in GitHub
+          echo "OLLAMA_URL=${{ secrets.OLLAMA_URL }}" > .env
+          echo "OLLAMA_MODEL=${{ secrets.OLLAMA_MODEL }}" >> .env
+          echo "OLLAMA_MODEL_FAST=${{ secrets.OLLAMA_MODEL_FAST }}" >> .env
+          echo "POSTGRES_URL=${{ secrets.POSTGRES_URL }}" >> .env
+          echo "REDIS_URL=${{ secrets.REDIS_URL }}" >> .env
+
       - name: Deploy with Docker Compose
         run: |
-          # This runs directly inside your LXC container
-          docker compose down
+          # Build and restart the containers
+          docker compose pull || true
           docker compose up -d --build
           docker image prune -f  # Cleans up old dangling images to save LXC disk space
