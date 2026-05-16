@@ -1,0 +1,21 @@
+name: Deploy Agent to Proxmox
+
+on:
+  push:
+    branches:
+      - master  # Change to 'main' if your default branch is named main
+
+jobs:
+  deploy:
+    runs-on: self-hosted
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Deploy with Docker Compose
+        run: |
+          # This runs directly inside your LXC container
+          docker compose down
+          docker compose up -d --build
+          docker image prune -f  # Cleans up old dangling images to save LXC disk space
