@@ -3,7 +3,7 @@ import asyncio
 import httpx
 from telegram import Update
 from telegram.constants import ParseMode
-from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
 
 from app.core.config import settings
 from app.services.db import get_watchlist, add_to_watchlist, remove_from_watchlist
@@ -163,6 +163,27 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(f"❌ Error in runall: {str(e)}")
 
 @check_allowed_user
+async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    help_text = (
+        "🤖 <b>Available Commands:</b>\n\n"
+        "• /analyze &lt;symbol&gt; - Deep analysis via CrewAI (30-60s)\n"
+        "• /quick &lt;symbol&gt; - Quick signal (phi4-mini)\n"
+        "• /watchlist - View your watchlist\n"
+        "• /add &lt;symbol&gt; - Add to watchlist\n"
+        "• /remove &lt;symbol&gt; - Remove from watchlist\n"
+        "• /runall - Analyze entire watchlist\n"
+        "• /status - System health check\n\n"
+        "<i>Example: /analyze AAPL</i>"
+    )
+    await update.message.reply_text(help_text, parse_mode=ParseMode.HTML)
+
+@check_allowed_user
+async def unknown_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    msg = "🤷‍♂️ I didn't get that, but here are the available commands:\n\n"
+    # We call help_command logic here
+    await help_command(update, context)
+
+@check_allowed_user
 async def status_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     status_msg = "<b>System Status:</b>\n"
     
@@ -217,6 +238,11 @@ async def start_bot():
     application.add_handler(CommandHandler("remove", remove_command))
     application.add_handler(CommandHandler("runall", runall_command))
     application.add_handler(CommandHandler("status", status_command))
+    application.add_handler(CommandHandler("help", help_command))
+    application.add_handler(CommandHandler("start", help_command))
+    
+    # Fallback for any text that isn't a command
+    application.add_handler(MessageHandler(filters.TEXT & (~filters.COMMAND), unknown_message))
     
     await application.initialize()
     await application.start()
