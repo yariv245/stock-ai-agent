@@ -1,7 +1,10 @@
 import asyncpg
 import redis.asyncio as redis
+import logging
 from app.core.config import settings
 from typing import List, Dict, Any, Optional
+
+logger = logging.getLogger(__name__)
 
 async def get_db_pool():
     return await asyncpg.create_pool(settings.POSTGRES_URL)
@@ -46,27 +49,44 @@ async def log_agent_run(agent_name: str, status: str, duration_ms: int, error: O
     await pool.close()
 
 async def get_watchlist() -> List[Dict[str, Any]]:
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
-        records = await conn.fetch("SELECT id, symbol, name, added_at FROM watchlist")
-    await pool.close()
-    return [dict(record) for record in records]
+    try:
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            records = await conn.fetch("SELECT id, symbol, name, added_at FROM watchlist")
+        await pool.close()
+        logger.info(f"Fetched {len(records)} symbols from watchlist")
+        return [dict(record) for record in records]
+    except Exception as e:
+        logger.exception("Error fetching watchlist from DB")
+        raise
 
 async def add_to_watchlist(symbol: str, name: str = ""):
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
-        await conn.execute(
-            """
-            INSERT INTO watchlist (symbol, name, added_at)
-            VALUES ($1, $2, NOW())
-            ON CONFLICT (symbol) DO NOTHING
-            """,
-            symbol, name
-        )
-    await pool.close()
+    try:
+        logger.info(f"Attempting to add {symbol} to watchlist")
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.execute(
+                """
+                INSERT INTO watchlist (symbol, name, added_at)
+                VALUES ($1, $2, NOW())
+                ON CONFLICT (symbol) DO NOTHING
+                """,
+                symbol, name
+            )
+        await pool.close()
+        logger.info(f"Successfully added {symbol} to watchlist")
+    except Exception as e:
+        logger.exception(f"Error adding {symbol} to DB watchlist")
+        raise
 
 async def remove_from_watchlist(symbol: str):
-    pool = await get_db_pool()
-    async with pool.acquire() as conn:
-        await conn.execute("DELETE FROM watchlist WHERE symbol = $1", symbol)
-    await pool.close()
+    try:
+        logger.info(f"Attempting to remove {symbol} from watchlist")
+        pool = await get_db_pool()
+        async with pool.acquire() as conn:
+            await conn.execute("DELETE FROM watchlist WHERE symbol = $1", symbol)
+        await pool.close()
+        logger.info(f"Successfully removed {symbol} from watchlist")
+    except Exception as e:
+        logger.exception(f"Error removing {symbol} from DB watchlist")
+        raise

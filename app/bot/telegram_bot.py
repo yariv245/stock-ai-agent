@@ -46,6 +46,7 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     symbol = context.args[0].upper()
+    logger.info(f"Received /analyze command for {symbol} from user {update.effective_user.id}")
     status_msg = await update.message.reply_text(f"⏳ Analyzing {symbol}, this may take 30-60 seconds...")
     
     try:
@@ -59,9 +60,12 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 
                 await status_msg.delete()
                 await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
+                logger.info(f"Successfully sent /analyze report for {symbol}")
             else:
+                logger.error(f"/analyze for {symbol} failed with status {resp.status_code}")
                 await status_msg.edit_text(f"❌ Failed to get analysis for {symbol}. Status: {resp.status_code}")
     except Exception as e:
+        logger.exception(f"Exception during /analyze command for {symbol}")
         await status_msg.edit_text(f"❌ Error analyzing {symbol}: {str(e)}")
 
 @check_allowed_user
@@ -71,6 +75,7 @@ async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     symbol = context.args[0].upper()
+    logger.info(f"Received /quick command for {symbol} from user {update.effective_user.id}")
     
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
@@ -87,13 +92,17 @@ async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 
                 msg = f"{emoji} <b>{symbol}</b>: {signal} ({confidence}% confidence)"
                 await update.message.reply_text(msg, parse_mode=ParseMode.HTML)
+                logger.info(f"Successfully sent /quick report for {symbol}")
             else:
+                logger.error(f"/quick for {symbol} failed with status {resp.status_code}")
                 await update.message.reply_text(f"❌ Quick analysis failed. Status: {resp.status_code}")
     except Exception as e:
+        logger.exception(f"Exception during /quick command for {symbol}")
         await update.message.reply_text(f"❌ Error: {str(e)}")
 
 @check_allowed_user
 async def watchlist_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    logger.info(f"Received /watchlist command from user {update.effective_user.id}")
     try:
         watchlist = await get_watchlist()
         if not watchlist:
@@ -106,6 +115,7 @@ async def watchlist_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
         await update.message.reply_text(msg, parse_mode=ParseMode.HTML)
     except Exception as e:
+        logger.exception("Exception during /watchlist command")
         await update.message.reply_text(f"❌ Error fetching watchlist: {str(e)}")
 
 @check_allowed_user
@@ -115,10 +125,12 @@ async def add_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     symbol = context.args[0].upper()
+    logger.info(f"Received /add command for {symbol} from user {update.effective_user.id}")
     try:
         await add_to_watchlist(symbol)
         await update.message.reply_text(f"✅ Added {symbol} to watchlist.")
     except Exception as e:
+        logger.exception(f"Exception during /add command for {symbol}")
         await update.message.reply_text(f"❌ Error adding {symbol}: {str(e)}")
 
 @check_allowed_user
@@ -128,14 +140,17 @@ async def remove_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
         
     symbol = context.args[0].upper()
+    logger.info(f"Received /remove command for {symbol} from user {update.effective_user.id}")
     try:
         await remove_from_watchlist(symbol)
         await update.message.reply_text(f"🗑️ Removed {symbol} from watchlist.")
     except Exception as e:
+        logger.exception(f"Exception during /remove command for {symbol}")
         await update.message.reply_text(f"❌ Error removing {symbol}: {str(e)}")
 
 @check_allowed_user
 async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    logger.info(f"Received /runall command from user {update.effective_user.id}")
     try:
         watchlist = await get_watchlist()
         if not watchlist:
@@ -148,18 +163,23 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             for item in watchlist:
                 symbol = item["symbol"]
                 try:
+                    logger.info(f"Triggering analysis for {symbol} during /runall")
                     resp = await client.post("http://192.168.0.113:8001/run", json={"symbol": symbol})
                     if resp.status_code == 200:
                         data = resp.json()
                         report = data.get("report") or data.get("result") or str(data)
                         await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
                     else:
+                        logger.error(f"/runall analysis for {symbol} failed with status {resp.status_code}")
                         await update.message.reply_text(f"❌ Failed to get analysis for {symbol}.")
                 except Exception as e:
+                    logger.exception(f"Exception analyzing {symbol} during /runall")
                     await update.message.reply_text(f"❌ Error analyzing {symbol}: {str(e)}")
                     
         await update.message.reply_text("✅ Completed runall.")
+        logger.info("Successfully completed /runall command")
     except Exception as e:
+        logger.exception("Exception during /runall command execution")
         await update.message.reply_text(f"❌ Error in runall: {str(e)}")
 
 @check_allowed_user

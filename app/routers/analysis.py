@@ -1,12 +1,15 @@
 import json
 import time
 import asyncio
+import logging
 from fastapi import APIRouter, HTTPException, BackgroundTasks
 from app.models.schemas import AnalysisRequest, AnalysisResponse
 from app.services.market_data import get_stock_context
 from app.services.ollama import analyze_with_ollama
 from app.services.db import save_analysis_result, save_signal, log_agent_run, get_redis
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/analyze", tags=["analysis"])
 
@@ -54,6 +57,7 @@ async def analyze_symbol(request: AnalysisRequest, background_tasks: BackgroundT
         return AnalysisResponse(**response_data)
         
     except Exception as e:
+        logger.exception(f"Error during analysis of {symbol}")
         duration_ms = int((time.time() - start_time) * 1000)
         background_tasks.add_task(log_agent_run, "StockAgent", "ERROR", duration_ms, str(e))
         await redis_client.aclose()

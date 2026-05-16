@@ -1,7 +1,10 @@
 import httpx
 import json
+import logging
 from langchain_core.prompts import PromptTemplate
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 async def analyze_with_ollama(symbol: str, market_context: dict, model: str) -> tuple[str, str, str, float, str]:
     prompt_template = PromptTemplate(
@@ -36,31 +39,38 @@ Output strictly as a JSON object exactly like this:
         news=', '.join(market_context.get('recent_news', []))
     )
     
-    async with httpx.AsyncClient() as client:
-        response = await client.post(
-            f"{settings.OLLAMA_URL}/api/generate",
-            json={
-                "model": model,
-                "prompt": prompt,
-                "stream": False,
-                "format": "json"
-            },
-            timeout=120.0
-        )
-        response.raise_for_status()
-        result = response.json()
-        response_text = result.get("response", "{}")
-        
-        try:
-            parsed = json.loads(response_text)
-            analysis = parsed.get("analysis", "No analysis provided")
-            sentiment = parsed.get("sentiment", "NEUTRAL").upper()
-            signal = parsed.get("signal", "HOLD").upper()
-            confidence = float(parsed.get("confidence", 0.0))
-        except json.JSONDecodeError:
-            analysis = response_text
-            sentiment = "NEUTRAL"
-            signal = "HOLD"
-            confidence = 0.0
+    try:
+        logger.info(f"Sending analysis request to Ollama ({model}) for {symbol}")
+        async with httpx.AsyncClient() as client:
+            response = await client.post(
+                f"{settings.OLLAMA_URL}/api/generate",
+                json={
+                    "model": model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "format": "json"
+                },
+                timeout=120.0
+            )
+            response.raise_for_status()
+            result = response.json()
+            response_text = result.get("response", "{}")
+            logger.info(f"Received response from Ollama for {symbol}")
             
-    return analysis, sentiment, signal, confidence, prompt
+            try:
+                parsed = json.loads(response_text)
+                analysis = parsed.get("analysis", "No analysis provided")
+                sentiment = parsed.get("sentiment", "NEUTRAL").upper()
+                signal = parsed.get("signal", "HOLD").upper()
+                confidence = float(parsed.get("confidence", 0.0))
+            except json.JSONDecodeError:
+                logger.warning(f"Failed to parse JSON response from Ollama for {symbol}. Response was: {response_text[:100]}...")
+                analysis = response_text
+                sentiment = "NEUTRAL"
+                signal = "HOLD"
+                confidence = 0.0
+                
+        return analysis, sentiment, signal, confidence, prompt
+    except Exception as e:
+        logger.exception(f"Error communicating with Ollama for {symbol}")
+        raise
