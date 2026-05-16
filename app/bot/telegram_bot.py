@@ -80,7 +80,7 @@ async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     try:
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(
-                f"{settings.FASTAPI_URL}/analyze",
+                f"{settings.CREWAI_URL}/analyze",
                 json={"symbol": symbol, "use_fast_model": True}
             )
             
