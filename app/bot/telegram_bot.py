@@ -50,7 +50,7 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     status_msg = await update.message.reply_text(f"⏳ Analyzing {symbol}, this may take 30-60 seconds...")
     
     try:
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with httpx.AsyncClient(timeout=600.0) as client:
             resp = await client.post(f"{settings.CREWAI_URL}/run", json={"symbol": symbol})
             
             if resp.status_code == 200:
@@ -159,7 +159,7 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
         await update.message.reply_text(f"🚀 Starting analysis for {len(watchlist)} symbols...")
         
-        async with httpx.AsyncClient(timeout=120.0) as client:
+        async with httpx.AsyncClient(timeout=600.0) as client:
             for item in watchlist:
                 symbol = item["symbol"]
                 try:
