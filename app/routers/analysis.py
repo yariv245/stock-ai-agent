@@ -17,10 +17,8 @@ router = APIRouter(prefix="/analyze", tags=["analysis"])
 async def analyze_symbol(request: AnalysisRequest, background_tasks: BackgroundTasks):
     start_time = time.time()
     symbol = request.symbol.upper()
-    model = settings.OLLAMA_MODEL_FAST if request.use_fast_model else settings.OLLAMA_MODEL
-    
     redis_client = await get_redis()
-    cache_key = f"analysis:{symbol}:{model}"
+    cache_key = f"analysis:{symbol}"
     
     try:
         cached = await redis_client.get(cache_key)
@@ -32,12 +30,12 @@ async def analyze_symbol(request: AnalysisRequest, background_tasks: BackgroundT
             return AnalysisResponse(**data)
             
         context = await asyncio.to_thread(get_stock_context, symbol)
-        analysis, sentiment, signal, confidence, prompt = await analyze_with_ollama(symbol, context, model)
+        analysis, sentiment, signal, confidence, prompt = await analyze_with_ollama(symbol, context)
         
         duration_ms = int((time.time() - start_time) * 1000)
         
         # Save to DB asynchronously
-        background_tasks.add_task(save_analysis_result, symbol, "StockAgent", model, prompt, analysis, sentiment)
+        background_tasks.add_task(save_analysis_result, symbol, "StockAgent", None, prompt, analysis, sentiment)
         background_tasks.add_task(save_signal, symbol, signal, confidence)
         background_tasks.add_task(log_agent_run, "StockAgent", "SUCCESS", duration_ms, None)
         
@@ -47,7 +45,6 @@ async def analyze_symbol(request: AnalysisRequest, background_tasks: BackgroundT
             "sentiment": sentiment,
             "signal": signal,
             "confidence": confidence,
-            "model_used": model,
             "duration_ms": duration_ms
         }
         
