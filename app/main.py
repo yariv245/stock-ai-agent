@@ -4,8 +4,15 @@ from app.routers import analysis, watchlist
 from app.services.db import get_db_pool, get_redis
 from app.core.config import settings
 import httpx
+import logging
 from contextlib import asynccontextmanager
 from app.bot.telegram_bot import start_bot, stop_bot
+
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+)
+logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
