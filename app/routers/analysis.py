@@ -56,6 +56,12 @@ async def analyze_symbol(request: AnalysisRequest, background_tasks: BackgroundT
         
         return AnalysisResponse(**response_data)
         
+    except ValueError as e:
+        logger.warning(f"Validation error during analysis of {symbol}: {str(e)}")
+        duration_ms = int((time.time() - start_time) * 1000)
+        background_tasks.add_task(log_agent_run, "StockAgent", "ERROR", duration_ms, str(e))
+        await redis_client.aclose()
+        raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         logger.exception(f"Error during analysis of {symbol}")
         duration_ms = int((time.time() - start_time) * 1000)

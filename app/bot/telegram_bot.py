@@ -63,7 +63,15 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 logger.info(f"Successfully sent /analyze report for {symbol}")
             else:
                 logger.error(f"/analyze for {symbol} failed with status {resp.status_code}")
-                await status_msg.edit_text(f"❌ Failed to get analysis for {symbol}. Status: {resp.status_code}")
+                try:
+                    error_detail = resp.json().get("detail")
+                except Exception:
+                    error_detail = None
+                
+                if error_detail:
+                    await status_msg.edit_text(f"❌ {error_detail}")
+                else:
+                    await status_msg.edit_text(f"❌ Failed to get analysis for {symbol}. Status: {resp.status_code}")
     except Exception as e:
         logger.exception(f"Exception during /analyze command for {symbol}")
         await status_msg.edit_text(f"❌ Error analyzing {symbol}: {str(e)}")
@@ -95,7 +103,15 @@ async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 logger.info(f"Successfully sent /quick report for {symbol}")
             else:
                 logger.error(f"/quick for {symbol} failed with status {resp.status_code}")
-                await update.message.reply_text(f"❌ Quick analysis failed. Status: {resp.status_code}")
+                try:
+                    error_detail = resp.json().get("detail")
+                except Exception:
+                    error_detail = None
+                
+                if error_detail:
+                    await update.message.reply_text(f"❌ {error_detail}")
+                else:
+                    await update.message.reply_text(f"❌ Quick analysis failed. Status: {resp.status_code}")
     except Exception as e:
         logger.exception(f"Exception during /quick command for {symbol}")
         await update.message.reply_text(f"❌ Error: {str(e)}")
@@ -171,7 +187,15 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                         await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
                     else:
                         logger.error(f"/runall analysis for {symbol} failed with status {resp.status_code}")
-                        await update.message.reply_text(f"❌ Failed to get analysis for {symbol}.")
+                        try:
+                            error_detail = resp.json().get("detail")
+                        except Exception:
+                            error_detail = None
+                        
+                        if error_detail:
+                            await update.message.reply_text(f"❌ Failed to get analysis for {symbol}: {error_detail}")
+                        else:
+                            await update.message.reply_text(f"❌ Failed to get analysis for {symbol}.")
                 except Exception as e:
                     logger.exception(f"Exception analyzing {symbol} during /runall")
                     await update.message.reply_text(f"❌ Error analyzing {symbol}: {str(e)}")
