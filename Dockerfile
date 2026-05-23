@@ -1,5 +1,8 @@
 FROM python:3.13-slim
 
+ENV PYTHONUNBUFFERED=1
+ENV PYTHONIOENCODING=utf-8
+
 WORKDIR /app
 
 # Install system dependencies (yfinance/pandas may need some build tools)
