@@ -1,14 +1,13 @@
 import logging
 import asyncio
 import httpx
-import re
-import ast
 from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
 
 from app.core.config import settings
 from app.services.db import get_watchlist, add_to_watchlist, remove_from_watchlist
+from app.bot.message_mapper import format_signal, format_analysis_message
 
 logger = logging.getLogger(__name__)
 
@@ -24,12 +23,6 @@ def check_allowed_user(func):
             return
         return await func(update, context)
     return wrapper
-
-def format_signal(signal: str) -> str:
-    s = signal.upper() if signal else ""
-    if "BUY" in s: return "🟢"
-    elif "SELL" in s: return "🔴"
-    else: return "🟡"
 
 async def send_long_message(update: Update, text: str):
     """Splits message if over Telegram's 4096 character limit."""
@@ -58,54 +51,7 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             if resp.status_code == 200:
                 data = resp.json()
                 result = data.get("result", {}) if isinstance(data, dict) else data
-                if isinstance(result, dict):
-                    report = result.get("report", "No report available.")
-                    
-                    # Beautify any JSON tool outputs in the report
-                    def repl(match):
-                        tool_name = match.group(1)
-                        output_str = match.group(2)
-                        
-                        try:
-                            data = ast.literal_eval(output_str.strip())
-                            if isinstance(data, dict):
-                                lines = []
-                                for k, v in data.items():
-                                    k_pretty = str(k).replace('_', ' ').title()
-                                    lines.append(f"  • {k_pretty}: {v}")
-                                return f"🔹 <b>{tool_name}</b>\n" + "\n".join(lines)
-                            elif isinstance(data, str):
-                                return f"🔹 <b>{tool_name}</b>\n  • {data}"
-                            elif isinstance(data, list):
-                                return f"🔹 <b>{tool_name}</b>\n  • " + ", ".join(map(str, data))
-                        except Exception:
-                            pass
-                            
-                        return f"🔹 <b>{tool_name}</b>\n  • {output_str}"
-                        
-                    report = re.sub(r'\[(.*?)\] Output:\s*(\{.*?\}|\'.*?\'|".*?")', repl, report)
-
-                    sentiment = result.get("sentiment", "N/A")
-                    signal = result.get("signal", "HOLD")
-                    confidence = result.get("confidence", 0.0)
-                    
-                    if isinstance(confidence, (int, float)):
-                        conf_str = f"{int(confidence * 100)}%"
-                    else:
-                        conf_str = str(confidence)
-                        
-                    emoji = format_signal(signal)
-                    
-                    formatted_msg = (
-                        f"📊 <b>Analysis for {symbol}</b>\n\n"
-                        f"<b>Signal:</b> {emoji} {signal}\n"
-                        f"<b>Sentiment:</b> {sentiment}\n"
-                        f"<b>Confidence:</b> {conf_str}\n"
-                        f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
-                        f"{report}"
-                    )
-                else:
-                    formatted_msg = f"📊 <b>Analysis for {symbol}</b>\n\n{result}"
+                formatted_msg = format_analysis_message(symbol, result)
                 
                 await status_msg.delete()
                 await send_long_message(update, formatted_msg)
@@ -233,8 +179,8 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     if resp.status_code == 200:
                         data = resp.json()
                         result = data.get("result", {}) if isinstance(data, dict) else data
-                        report = result.get("report") if isinstance(result, dict) else str(result)
-                        await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
+                        formatted_msg = format_analysis_message(symbol, result)
+                        await send_long_message(update, formatted_msg)
                     else:
                         logger.error(f"/runall analysis for {symbol} failed with status {resp.status_code}")
                         try:
