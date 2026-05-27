@@ -1,5 +1,6 @@
 import re
 import ast
+import json
 
 def format_signal(signal: str) -> str:
     s = signal.upper() if signal else ""
@@ -30,7 +31,43 @@ def beautify_report_text(report: str) -> str:
             
         return f"🔹 <b>{tool_name}</b>\n  • {output_str}"
         
-    return re.sub(r'\[(.*?)\] Output:\s*(\{.*?\}|\'.*?\'|".*?")', repl, report)
+    report = re.sub(r'\[(.*?)\] Output:\s*(\{.*?\}|\'.*?\'|".*?")', repl, report)
+
+    # Process any raw JSON arrays of tool calls
+    offset = 0
+    while True:
+        start_idx = report.find('[{', offset)
+        if start_idx == -1:
+            break
+            
+        found_valid = False
+        for j in range(len(report), start_idx, -1):
+            if report[j-1] == ']':
+                try:
+                    data = json.loads(report[start_idx:j])
+                    if isinstance(data, list) and len(data) > 0 and isinstance(data[0], dict) and 'name' in data[0]:
+                        lines = []
+                        for item in data:
+                            name = item.get("name", "Unknown Tool").replace('_', ' ').title()
+                            args = item.get("arguments", {})
+                            if isinstance(args, dict):
+                                args_str = ", ".join(f"{k}: {v}" for k, v in args.items())
+                            else:
+                                args_str = str(args)
+                            lines.append(f"  • {name}: {args_str}")
+                        
+                        formatted = "\n".join(lines)
+                        report = report[:start_idx] + formatted + report[j:]
+                        offset = start_idx + len(formatted)
+                        found_valid = True
+                        break
+                except json.JSONDecodeError:
+                    continue
+                    
+        if not found_valid:
+            offset = start_idx + 2
+
+    return report
 
 def format_analysis_message(symbol: str, result) -> str:
     if isinstance(result, dict):
