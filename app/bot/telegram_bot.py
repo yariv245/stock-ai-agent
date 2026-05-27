@@ -21,6 +21,13 @@ def check_allowed_user(func):
         if update.effective_user.id not in settings.allowed_telegram_users:
             logger.warning(f"Unauthorized access attempt by user {update.effective_user.id}")
             return
+            
+        # If the user is running any command other than /analyze, clear the awaiting_ticker state
+        if update.message and update.message.text:
+            text = update.message.text.strip()
+            if text.startswith('/') and not text.startswith('/analyze'):
+                context.user_data.pop('awaiting_ticker', None)
+                
         return await func(update, context)
     return wrapper
 
@@ -33,15 +40,8 @@ async def send_long_message(update: Update, text: str):
             parse_mode=ParseMode.HTML
         )
 
-# Command Handlers
-@check_allowed_user
-async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not context.args:
-        await update.message.reply_text("Please provide a symbol: /analyze <symbol>")
-        return
-        
-    symbol = context.args[0].upper()
-    logger.info(f"Received /analyze command for {symbol} from user {update.effective_user.id}")
+async def run_analysis_for_symbol(update: Update, context: ContextTypes.DEFAULT_TYPE, symbol: str):
+    logger.info(f"Running analysis for {symbol} for user {update.effective_user.id}")
     status_msg = await update.message.reply_text(f"⏳ Analyzing {symbol}, this may take 30-60 seconds...")
     
     try:
@@ -70,6 +70,18 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except Exception as e:
         logger.exception(f"Exception during /analyze command for {symbol}")
         await status_msg.edit_text(f"❌ Error analyzing {symbol}: {str(e)}")
+
+# Command Handlers
+@check_allowed_user
+async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not context.args:
+        context.user_data['awaiting_ticker'] = True
+        await update.message.reply_text("Which ticker would you like to analyze?")
+        return
+        
+    symbol = context.args[0].upper()
+    context.user_data.pop('awaiting_ticker', None)
+    await run_analysis_for_symbol(update, context, symbol)
 
 @check_allowed_user
 async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -219,6 +231,13 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 @check_allowed_user
 async def unknown_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if context.user_data.get('awaiting_ticker'):
+        context.user_data.pop('awaiting_ticker', None)
+        symbol = update.message.text.strip().upper()
+        if symbol:
+            await run_analysis_for_symbol(update, context, symbol)
+            return
+
     msg = "🤷‍♂️ I didn't get that, but here are the available commands:\n\n"
     # We call help_command logic here
     await help_command(update, context)
