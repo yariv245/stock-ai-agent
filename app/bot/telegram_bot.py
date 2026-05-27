@@ -55,11 +55,33 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
             
             if resp.status_code == 200:
                 data = resp.json()
-                # Assume the response contains 'report' or 'result'
-                report = data.get("report") or data.get("result") or str(data)
+                result = data.get("result", {}) if isinstance(data, dict) else data
+                if isinstance(result, dict):
+                    report = result.get("report", "No report available.")
+                    sentiment = result.get("sentiment", "N/A")
+                    signal = result.get("signal", "HOLD")
+                    confidence = result.get("confidence", 0.0)
+                    
+                    if isinstance(confidence, (int, float)):
+                        conf_str = f"{int(confidence * 100)}%"
+                    else:
+                        conf_str = str(confidence)
+                        
+                    emoji = format_signal(signal)
+                    
+                    formatted_msg = (
+                        f"📊 <b>Analysis for {symbol}</b>\n\n"
+                        f"<b>Signal:</b> {emoji} {signal}\n"
+                        f"<b>Sentiment:</b> {sentiment}\n"
+                        f"<b>Confidence:</b> {conf_str}\n"
+                        f"━━━━━━━━━━━━━━━━━━━━━━\n\n"
+                        f"{report}"
+                    )
+                else:
+                    formatted_msg = f"📊 <b>Analysis for {symbol}</b>\n\n{result}"
                 
                 await status_msg.delete()
-                await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
+                await send_long_message(update, formatted_msg)
                 logger.info(f"Successfully sent /analyze report for {symbol}")
             else:
                 logger.error(f"/analyze for {symbol} failed with status {resp.status_code}")
@@ -183,7 +205,8 @@ async def runall_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     resp = await client.post(f"{settings.CREWAI_URL}/run", json={"symbol": symbol})
                     if resp.status_code == 200:
                         data = resp.json()
-                        report = data.get("report") or data.get("result") or str(data)
+                        result = data.get("result", {}) if isinstance(data, dict) else data
+                        report = result.get("report") if isinstance(result, dict) else str(result)
                         await send_long_message(update, f"<b>Analysis for {symbol}</b>\n\n{report}")
                     else:
                         logger.error(f"/runall analysis for {symbol} failed with status {resp.status_code}")
