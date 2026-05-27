@@ -35,7 +35,7 @@ async def analyze_all(background_tasks: BackgroundTasks):
     try:
         items = await get_watchlist()
         for item in items:
-            req = AnalysisRequest(symbol=item["symbol"], use_fast_model=True)
+            req = AnalysisRequest(symbol=item["symbol"], use_fast_model=False)
             background_tasks.add_task(analyze_symbol, req, background_tasks)
         return {"status": "success", "message": f"Triggered analysis for {len(items)} symbols"}
     except Exception as e:

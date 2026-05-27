@@ -96,7 +96,7 @@ async def quick_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
         async with httpx.AsyncClient(timeout=30.0) as client:
             resp = await client.post(
                 f"http://localhost:8000/analyze",
-                json={"symbol": symbol, "use_fast_model": True}
+                json={"symbol": symbol, "use_fast_model": False}
             )
             
             if resp.status_code == 200:
