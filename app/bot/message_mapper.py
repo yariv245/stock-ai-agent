@@ -67,6 +67,45 @@ def beautify_report_text(report: str) -> str:
         if not found_valid:
             offset = start_idx + 2
 
+    # Process any raw JSON objects mapping to tools
+    offset = 0
+    while True:
+        start_idx = report.find('{', offset)
+        if start_idx == -1:
+            break
+            
+        found_valid = False
+        for j in range(len(report), start_idx, -1):
+            if report[j-1] == '}':
+                try:
+                    data = json.loads(report[start_idx:j])
+                    if isinstance(data, dict):
+                        prev_newline = report.rfind('\n', 0, start_idx)
+                        if prev_newline == -1:
+                            prev_newline = 0
+                        else:
+                            prev_newline += 1
+                            
+                        prefix = report[prev_newline:start_idx].strip()
+                        if prefix.endswith(':'):
+                            label = prefix[:-1].strip()
+                            if label:
+                                lines = [f"🔹 <b>{label}</b>"]
+                                for k, v in data.items():
+                                    k_pretty = str(k).replace('_', ' ').title()
+                                    lines.append(f"  • {k_pretty}: {v}")
+                                
+                                formatted = "\n".join(lines)
+                                report = report[:prev_newline] + formatted + report[j:]
+                                offset = prev_newline + len(formatted)
+                                found_valid = True
+                                break
+                except json.JSONDecodeError:
+                    continue
+                    
+        if not found_valid:
+            offset = start_idx + 1
+
     return report
 
 def format_analysis_message(symbol: str, result) -> str:
