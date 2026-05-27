@@ -4,6 +4,7 @@ from datetime import datetime
 
 class AnalysisRequest(BaseModel):
     symbol: str
+    use_fast_model: bool = False
 
 class AnalysisResponse(BaseModel):
     symbol: str

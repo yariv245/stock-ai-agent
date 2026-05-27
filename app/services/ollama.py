@@ -6,7 +6,7 @@ from app.core.config import settings
 
 logger = logging.getLogger(__name__)
 
-async def analyze_with_ollama(symbol: str, market_context: dict) -> tuple[str, str, str, float, str]:
+async def analyze_with_ollama(symbol: str, market_context: dict, use_fast_model: bool = False) -> tuple[str, str, str, float, str, str]:
     prompt_template = PromptTemplate(
         input_variables=["symbol", "current_price", "pct_change", "rsi", "macd", "sma50", "sma200", "news"],
         template="""You are an expert stock analyst. Analyze the following data for {symbol}:
@@ -39,12 +39,14 @@ Output strictly as a JSON object exactly like this:
         news=', '.join(market_context.get('recent_news', []))
     )
     
+    model_name = settings.OLLAMA_MODEL_FAST if use_fast_model else settings.OLLAMA_MODEL
     try:
-        logger.info(f"Sending analysis request to Ollama for {symbol}")
+        logger.info(f"Sending analysis request to Ollama for {symbol} using model: {model_name}")
         async with httpx.AsyncClient() as client:
             response = await client.post(
                 f"{settings.OLLAMA_URL}/api/generate",
                 json={
+                    "model": model_name,
                     "prompt": prompt,
                     "stream": False,
                     "format": "json"
@@ -69,7 +71,7 @@ Output strictly as a JSON object exactly like this:
                 signal = "HOLD"
                 confidence = 0.0
                 
-        return analysis, sentiment, signal, confidence, prompt
+        return analysis, sentiment, signal, confidence, prompt, model_name
     except Exception as e:
         logger.exception(f"Error communicating with Ollama for {symbol}")
         raise

@@ -30,12 +30,12 @@ async def analyze_symbol(request: AnalysisRequest, background_tasks: BackgroundT
             return AnalysisResponse(**data)
             
         context = await asyncio.to_thread(get_stock_context, symbol)
-        analysis, sentiment, signal, confidence, prompt = await analyze_with_ollama(symbol, context)
+        analysis, sentiment, signal, confidence, prompt, model_name = await analyze_with_ollama(symbol, context, request.use_fast_model)
         
         duration_ms = int((time.time() - start_time) * 1000)
         
         # Save to DB asynchronously
-        background_tasks.add_task(save_analysis_result, symbol, "StockAgent", None, prompt, analysis, sentiment)
+        background_tasks.add_task(save_analysis_result, symbol, "StockAgent", model_name, prompt, analysis, sentiment)
         background_tasks.add_task(save_signal, symbol, signal, confidence)
         background_tasks.add_task(log_agent_run, "StockAgent", "SUCCESS", duration_ms, None)
         
