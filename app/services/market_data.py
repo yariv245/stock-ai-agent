@@ -24,8 +24,15 @@ def get_stock_context(symbol: str) -> Dict[str, Any]:
     sma_50 = float(hist['SMA_50'].iloc[-1]) if 'SMA_50' in hist.columns and not pd.isna(hist['SMA_50'].iloc[-1]) else None
     sma_200 = float(hist['SMA_200'].iloc[-1]) if 'SMA_200' in hist.columns and not pd.isna(hist['SMA_200'].iloc[-1]) else None
     
-    news = ticker.news[:3] if hasattr(ticker, 'news') else []
-    headlines = [n.get('title') or n.get('content', {}).get('title', 'Unknown Title') for n in news if isinstance(n, dict)]
+    news = ticker.news[:5] if ticker.news else []
+    headlines = []
+    for n in news:
+        if isinstance(n, dict):
+            title = n.get('title') or ''
+            if isinstance(n.get('content'), dict):
+                title = title or n['content'].get('title', '')
+            if title:
+                headlines.append(title)
     
     return {
         "current_price": current_price,
