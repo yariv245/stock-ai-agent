@@ -1,6 +1,8 @@
 import logging
 import asyncio
 import httpx
+import re
+import ast
 from telegram import Update
 from telegram.constants import ParseMode
 from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes, MessageHandler, filters
@@ -58,6 +60,31 @@ async def analyze_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 result = data.get("result", {}) if isinstance(data, dict) else data
                 if isinstance(result, dict):
                     report = result.get("report", "No report available.")
+                    
+                    # Beautify any JSON tool outputs in the report
+                    def repl(match):
+                        tool_name = match.group(1)
+                        output_str = match.group(2)
+                        
+                        try:
+                            data = ast.literal_eval(output_str.strip())
+                            if isinstance(data, dict):
+                                lines = []
+                                for k, v in data.items():
+                                    k_pretty = str(k).replace('_', ' ').title()
+                                    lines.append(f"  • {k_pretty}: {v}")
+                                return f"🔹 <b>{tool_name}</b>\n" + "\n".join(lines)
+                            elif isinstance(data, str):
+                                return f"🔹 <b>{tool_name}</b>\n  • {data}"
+                            elif isinstance(data, list):
+                                return f"🔹 <b>{tool_name}</b>\n  • " + ", ".join(map(str, data))
+                        except Exception:
+                            pass
+                            
+                        return f"🔹 <b>{tool_name}</b>\n  • {output_str}"
+                        
+                    report = re.sub(r'\[(.*?)\] Output:\s*(\{.*?\}|\'.*?\'|".*?")', repl, report)
+
                     sentiment = result.get("sentiment", "N/A")
                     signal = result.get("signal", "HOLD")
                     confidence = result.get("confidence", 0.0)
