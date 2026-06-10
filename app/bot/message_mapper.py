@@ -61,9 +61,10 @@ def parse_risk_json_block(risk_text: str) -> str:
         return _round_prices_in_text(risk_text)
 
     # ── separate backend logs from user-facing data ────────────────────────
-    trade_plan_keys   = {"stop_loss", "take_profit", "stop loss", "take profit",
+    trade_plan_keys   = {"confidence", "current_price", "current price", "buy", "buy_price", 
+                         "take_profit", "take profit", "stop_loss", "stop loss",
                          "upside", "downside", "upside_downside_ratio",
-                         "upside/downside ratio", "atr", "current_price", "current price"}
+                         "upside/downside ratio", "atr", "risk_level", "risk level"}
     risk_metrics_keys = {"sharpe", "sharpe_ratio", "sortino", "sortino_ratio",
                          "var", "value_at_risk", "cvar", "conditional_var",
                          "max_drawdown", "maximum_drawdown", "drawdown"}
