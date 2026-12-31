@@ -39,7 +39,7 @@ This service is responsible for:
 | **OS** | Debian 13 (Trixie) |
 | **Python** | 3.13 |
 | **Runtime** | Docker + docker-compose |
-| **Internal IP** | `192.168.0.xxx` (DHCP — update this) |
+| **Internal IP** | set per deployment |
 | **Port** | `8000` |
 | **Repo** | `https://github.com/youruser/stock-ai-agent` |
 
@@ -51,14 +51,14 @@ All secrets live in `.env` (gitignored). Use `.env.example` as the template.
 
 | Variable | Description | Example |
 |---|---|---|
-| `OLLAMA_URL` | Ollama API base URL | `http://192.168.0.135:11434` |
+| `OLLAMA_URL` | Ollama API base URL | `http://localhost:11434` |
 | `OLLAMA_MODEL` | Primary model for analysis (used by `/analyze` router) | `llama3.1:8b` |
 | `OLLAMA_MODEL_FAST` | Fast model for quick signals | `phi4-mini` |
-| `POSTGRES_URL` | PostgreSQL connection string | `postgresql://stockai:password@192.168.0.xxx:5432/stockai` |
-| `REDIS_URL` | Redis connection string | `redis://192.168.0.xxx:6379/0` |
+| `POSTGRES_URL` | PostgreSQL connection string | `postgresql://stockai:password@localhost:5432/stockai` |
+| `REDIS_URL` | Redis connection string | `redis://localhost:6379/0` |
 | `TELEGRAM_BOT_TOKEN` | Token from @BotFather | `123456:ABC-DEF...` |
 | `TELEGRAM_ALLOWED_USERS` | Comma-separated Telegram user IDs | `123456789,987654321` |
-| `CREWAI_URL` | CrewAI service URL | `http://192.168.0.113:8001` |
+| `CREWAI_URL` | CrewAI service URL | `http://localhost:8001` |
 | `FASTAPI_URL` | Self-reference URL (used by `/status` command health check) | `http://localhost:8000` |
 
 ---
@@ -224,12 +224,12 @@ git pull && docker compose up --build -d
 ### View Logs
 ```bash
 docker compose logs -f
-# or via Dozzle at http://192.168.0.xxx:8888
+# or via Dozzle at http://localhost:8888
 ```
 
 ### Health Check
 ```bash
-curl http://192.168.0.xxx:8000/health
+curl http://localhost:8000/health
 # Expected: {"status":"healthy","services":{"postgres":"up","redis":"up","ollama":"up"}}
 ```
 
@@ -250,9 +250,9 @@ curl http://192.168.0.xxx:8000/health
 
 | Service | Repo | Internal URL | Purpose |
 |---|---|---|---|
-| CrewAI Agents | `stock-ai-crew` | `http://192.168.0.113:8001` | Deep multi-agent analysis |
-| Ollama LLM | VM-101 | `http://192.168.0.135:11434` | LLM inference (llama3.1:8b, phi4-mini) |
-| PostgreSQL + Redis | LXC-201 | `192.168.0.xxx:5432 / 6379` | Persistence + caching |
+| CrewAI Agents | `stock-ai-crew` | `http://localhost:8001` | Deep multi-agent analysis |
+| Ollama LLM | VM-101 | `http://localhost:11434` | LLM inference (llama3.1:8b, phi4-mini) |
+| PostgreSQL + Redis | LXC-201 | `localhost:5432 / 6379` | Persistence + caching |
 
 ---
 

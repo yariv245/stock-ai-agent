@@ -1,7 +1,7 @@
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
-    OLLAMA_URL: str = "http://192.168.0.135:11434"
+    OLLAMA_URL: str = "http://localhost:11434"
     OLLAMA_MODEL: str = "llama3.1:8b"
     OLLAMA_MODEL_FAST: str = "phi4-mini"
     POSTGRES_URL: str
@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     
     TELEGRAM_BOT_TOKEN: str = ""
     TELEGRAM_ALLOWED_USERS: str = ""
-    CREWAI_URL: str = "http://192.168.0.113:8001"
+    CREWAI_URL: str = "http://localhost:8001"
     FASTAPI_URL: str = "http://localhost:8000"
     
     @property
